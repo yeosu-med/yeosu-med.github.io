@@ -8,7 +8,7 @@
   const TZ = 'Asia/Seoul';
   const PAGE_SIZE = 48;
   const REPO_URL = 'https://github.com/tjsgur0916-droid/yeosu-med-now';
-  const CITY_CENTER = [34.742, 127.705];
+  const CITY_CENTER = [34.751, 127.703];
   const STALE_LIVE_MIN = 45;
   const STALE_REPORT_MIN = 90;
 
