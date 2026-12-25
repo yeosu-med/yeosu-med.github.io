@@ -100,7 +100,7 @@ def http_get(url: str, params: dict, key: str, retries: int = 6, timeout: int = 
     query = urllib.parse.urlencode(params)
     full = f"{url}?{query}&serviceKey=" + urllib.parse.quote(key, safe="")
     headers = {
-        "User-Agent": "yeosu-med-now/1.0 (+https://github.com/tjsgur0916-droid/yeosu-med-now)",
+        "User-Agent": "yeosu-med-now/1.0 (+https://github.com/yeosu-med/yeosu-med.github.io)",
         "Accept": "*/*",
     }
     last_err = None
