@@ -3,8 +3,8 @@
 여수시의 밤·일요일·공휴일 의료 공백을 줄이기 위한 **무료 정적 웹앱**입니다.
 국립중앙의료원·한국천문연구원 공공데이터를 GitHub Actions로 자동 수집해 GitHub Pages로 배포합니다.
 
-- 사이트: <https://tjsgur0916-droid.github.io/yeosu-med-now/>
-- 저장소: <https://github.com/tjsgur0916-droid/yeosu-med-now>
+- 사이트: <https://yeosu-med.github.io/>
+- 저장소: <https://github.com/yeosu-med/yeosu-med.github.io>
 
 ## 주요 기능
 
@@ -64,7 +64,7 @@ python3 -m http.server 8000   # http://localhost:8000
 > 방문 전 반드시 전화 확인하세요. 위급 시 즉시 119에 연락하세요.
 
 공공데이터에 휴일·야간 운영시간이 등록되지 않은 기관은 '정보 없음·휴무'로 표시되며 실제로는 진료·판매 중일 수 있습니다.
-운영시간 오류는 [이슈](https://github.com/tjsgur0916-droid/yeosu-med-now/issues/new)로 제보할 수 있습니다.
+운영시간 오류는 [이슈](https://github.com/yeosu-med/yeosu-med.github.io/issues/new)로 제보할 수 있습니다.
 
 ## 라이선스
 
