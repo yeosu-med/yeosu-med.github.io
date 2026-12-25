@@ -95,7 +95,7 @@ def _scrub(text: str, key: str) -> str:
     return text
 
 
-def http_get(url: str, params: dict, key: str, retries: int = 3, timeout: int = 30) -> bytes:
+def http_get(url: str, params: dict, key: str, retries: int = 4, timeout: int = 40) -> bytes:
     """공공데이터 API 호출. 실패 시 지수 백오프로 재시도한다."""
     query = urllib.parse.urlencode(params)
     full = f"{url}?{query}&serviceKey=" + urllib.parse.quote(key, safe="")
@@ -116,7 +116,7 @@ def http_get(url: str, params: dict, key: str, retries: int = 3, timeout: int = 
         except Exception as exc:  # URLError, timeout, reset ...
             last_err = RuntimeError(_scrub(f"{type(exc).__name__}: {exc}", key))
         if attempt < retries - 1:
-            time.sleep(1.5 * (attempt + 1))
+            time.sleep(2.0 * (attempt + 1))
     raise RuntimeError(f"request failed ({url.split('/')[-1]}): {last_err}")
 
 
