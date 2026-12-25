@@ -22,6 +22,15 @@ GitHub Actions 자동 스냅샷(20분 주기, 폴백)으로 받아 GitHub Pages�
 - **지도**: Leaflet + OpenStreetMap, 필터와 연동. 응급실(빨강) · 약국(초록) · 병·의원(파랑) · 영업 종료(회색)
 - **여수시 공식 안내 배지**: 여수시청 "야간운영 의약업소" 표(심야 약국 · 야간 약국 · 응급실 24시간)를 매칭해 표시
 
+## SEO · 공유 · 수익화 슬롯
+
+- **검색 유입**: `robots.txt`·`sitemap.xml`, `canonical`, Open Graph/Twitter 카드(`assets/og-yeosu-med.png`, 1200×630), JSON-LD(`WebSite` + `MedicalWebPage` + `FAQPage`)
+- **하단 가이드·FAQ**: 응급실 실시간 병상 갱신 주기, 야간·심야 약국, 일요일·공휴일 병원, 소아과 주말·야간 진료, 방문 전 확인사항 4문항(화면 FAQ와 JSON-LD `FAQPage` 문구가 동일)
+- **공유하기 버튼**: 모바일 Web Share API → 미지원 시 클립보드 복사 + 토스트
+- **검색엔진 소유권 확인**: `index.html` `<head>`의 `naver-site-verification`·`google-site-verification` 주석 자리에 각 콘솔에서 발급받은 값을 넣고 주석을 풀면 됩니다.
+- **하단 수익화 슬롯(`data/affiliate.json`)**: `enabled: true`이고 `items`에 `https://link.coupang.com/` 로 시작하는 검증된 쿠팡 파트너스 링크가 하나 이상 있을 때만 맨 아래 `밤에 약국 문 닫기 전 집에 두는 상비템` 섹션이 나타납니다. 비어 있으면 섹션은 `hidden`으로 남아 화면에 보이지 않습니다. 응급실 119 배너·지도와는 완전히 분리되어 있으며, 노출 시 쿠팡 파트너스 대가성 고지 문구가 함께 표시됩니다.
+  - `items` 항목 형식: `{"name": "체온계", "note": "한 줄 설명", "price": "12,900원", "link": "https://link.coupang.com/..."}` (`note`·`price`는 생략 가능)
+
 ## 데이터
 
 | 파일 | 내용 | 갱신 주기 |
