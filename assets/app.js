@@ -8,6 +8,11 @@
   const TZ = 'Asia/Seoul';
   const PAGE_SIZE = 48;
   const REPO_URL = 'https://github.com/yeosu-med/yeosu-med.github.io';
+  // 응급실 실시간 가용병상 Cloudflare Worker 프록시 (60초 엣지 캐시, on-demand).
+  // 실패하면 GitHub Actions 스냅샷(data/er_live.json)으로 폴백한다.
+  const LIVE_API_URL = 'https://yeosu-med-api.yeosu-med.workers.dev/er-live';
+  const LIVE_REFRESH_MS = 60000;
+  const LIVE_FETCH_TIMEOUT_MS = 9000;
   const CITY_CENTER = [34.751, 127.703];
   const STALE_LIVE_MIN = 45;
   const STALE_REPORT_MIN = 90;
@@ -42,6 +47,8 @@
     erLiveTime: $('#er-live-time'),
     erStale: $('#er-stale'),
     erCards: $('#er-cards'),
+    liveBadge: $('#live-badge'),
+    liveRefresh: $('#live-refresh'),
     search: $('#search'),
     searchClear: $('#search-clear'),
     tabs: $('#tabs'),
@@ -95,6 +102,13 @@
     markersById: new Map(),
     mapReady: false,
     timer: null,
+    liveSource: null, // 'live' | 'snapshot' | null
+    liveMeta: null,
+    liveHealthy: false,
+    liveError: '',
+    liveLoading: false,
+    lastLiveAttempt: 0,
+    liveTimer: null,
   };
 
   // ------------------------------------------------------------------ utils
@@ -717,6 +731,14 @@
     </div>`;
   }
 
+  function updateMapPopups() {
+    if (!state.mapReady) return;
+    state.markersById.forEach((mk, id) => {
+      const rec = state.byId.get(id);
+      if (rec && typeof mk.setPopupContent === 'function') mk.setPopupContent(popupHTML(rec));
+    });
+  }
+
   // ---------------------------------------------------------------- rendering
   function updateClock(now) {
     els.nowDate.textContent = kstDateLabelFmt.format(new Date());
@@ -738,23 +760,74 @@
 
   function updateFreshness(now) {
     const live = state.live;
-    if (!live) return;
+    if (!live) {
+      setLiveBadge();
+      return;
+    }
     const upd = live.updated_at ? isoKstHm(live.updated_at) : null;
     els.erLiveTime.textContent = upd ? `${upd.hhmm} 기준` : '시각 정보 없음';
     const epoch = live.updated_epoch ? live.updated_epoch * 1000 : upd ? upd.epoch : null;
     const ageMin = epoch ? (Date.now() - epoch) / 60000 : null;
-    if (ageMin != null && ageMin > STALE_LIVE_MIN) {
+    const delayed = state.liveSource === 'live' && (!state.liveHealthy || (state.liveMeta && state.liveMeta.stale));
+    if (delayed) {
+      els.erStale.hidden = false;
+      els.erStale.textContent = `실시간 조회가 일시 지연되어 ${upd ? upd.hhmm : '—'} 기준 마지막 정상 데이터를 표시하고 있습니다. 방문 전 전화로 확인하세요.`;
+    } else if (ageMin != null && ageMin > STALE_LIVE_MIN) {
       els.erStale.hidden = false;
       els.erStale.textContent = `실시간 병상 정보가 ${upd ? upd.hhmm : '—'} 이후 갱신되지 않았습니다(자동 갱신 지연). 방문 전 전화로 확인하세요.`;
     } else {
       els.erStale.hidden = true;
     }
+    setLiveBadge();
+  }
+
+  function setLiveBadge(kind) {
+    const el = els.liveBadge;
+    if (!el) return;
+    const meta = state.liveMeta || {};
+    const src = state.liveSource;
+    el.classList.remove('is-live', 'is-snapshot', 'is-loading', 'is-delay');
+    let text = '실시간 연결 확인 중…';
+    let title = '';
+    if (kind === 'loading' || state.liveLoading) {
+      el.classList.add('is-loading');
+      text = '실시간 조회 중…';
+    } else if (src === 'live' && state.liveHealthy && !meta.stale) {
+      el.classList.add('is-live');
+      text = '실시간 연결됨 · 60초 캐시';
+      const cacheLabel = meta.cacheStatus === 'HIT'
+        ? `캐시 HIT (${meta.cacheAgeSec ?? 0}초 경과)`
+        : '캐시 MISS (공공데이터 원본 조회)';
+      title = `${cacheLabel} · 응답 ${meta.latencyMs ?? '-'}ms · 엣지 ${meta.edgeColo || '-'} · 조회 ${meta.servedAt || meta.fetchedAt || '-'}`;
+    } else if (src === 'live') {
+      el.classList.add('is-delay');
+      text = '실시간 지연 · 마지막 정상 데이터';
+      title = `업스트림 오류(${meta.upstreamError || 'unknown'}) · 마지막 정상 조회 ${meta.fetchedAt || meta.servedAt || '-'}`;
+    } else if (src === 'snapshot') {
+      el.classList.add('is-snapshot');
+      text = '스냅샷 모드 · 20분 자동 갱신';
+      title = `실시간 프록시 연결 실패${state.liveError ? ' (' + state.liveError + ')' : ''} · GitHub Actions 스냅샷 사용 중`;
+    } else {
+      el.classList.add('is-delay');
+      text = '실시간 연결 지연';
+      title = state.liveError ? `실시간 조회 실패: ${state.liveError}` : '';
+    }
+    el.textContent = text;
+    el.title = title;
+    el.dataset.state = kind === 'loading' || state.liveLoading ? 'loading' : (src || 'none');
   }
 
   function renderFooterMeta() {
     const d = state.data;
     els.metaMedical.textContent = 'KST ' + fmtIsoKst(d.generated_at);
-    els.metaLive.textContent = state.live ? 'KST ' + fmtIsoKst(state.live.updated_at) : '—';
+    if (state.live && state.live.updated_at) {
+      let liveText = 'KST ' + fmtIsoKst(state.live.updated_at);
+      if (state.liveSource === 'live') liveText += (state.liveMeta && state.liveMeta.stale) ? ' · 실시간(지연)' : ' · 실시간(60초 캐시)';
+      else if (state.liveSource === 'snapshot') liveText += ' · 스냅샷(20분 자동갱신)';
+      els.metaLive.textContent = liveText;
+    } else {
+      els.metaLive.textContent = '—';
+    }
     const c = d.counts || {};
     const liveN = state.live?.counts?.hospitals;
     els.metaCounts.textContent = `약국 ${c.pharmacies ?? '-'}곳 · 병·의원 ${c.hospitals ?? '-'}곳 · 응급실 ${c.er_hospitals ?? '-'}곳 (실시간 병상 ${liveN ?? '-'}곳)`;
@@ -1079,6 +1152,9 @@
 
   // ------------------------------------------------------------------- events
   function bindEvents() {
+    if (els.liveRefresh) {
+      els.liveRefresh.addEventListener('click', () => refreshLive({ manual: true }));
+    }
     const onSearch = debounce(() => {
       state.query = els.search.value.trim();
       state.queryTokens = state.query ? state.query.toLowerCase().split(/\s+/).filter(Boolean) : [];
@@ -1187,18 +1263,134 @@
     state.byId = new Map(records.map((r) => [r.id, r]));
   }
 
+  // ------------------------------------------------------ 실시간 병상 (on-demand)
+  async function fetchLiveFromWorker() {
+    const ctrl = new AbortController();
+    const to = setTimeout(() => ctrl.abort(), LIVE_FETCH_TIMEOUT_MS);
+    try {
+      const res = await fetch(`${LIVE_API_URL}?_=${Date.now()}`, {
+        cache: 'no-store',
+        signal: ctrl.signal,
+        headers: { Accept: 'application/json' },
+      });
+      if (!res.ok) throw new Error(`live API HTTP ${res.status}`);
+      const data = await res.json();
+      if (!data || !Array.isArray(data.hospitals) || !data.updated_at) throw new Error('live API 응답 형식 오류');
+      return data;
+    } finally {
+      clearTimeout(to);
+    }
+  }
+
+  async function fetchLiveSnapshot() {
+    const res = await fetch(`data/er_live.json?v=${Date.now()}`, { cache: 'no-store' });
+    if (!res.ok) throw new Error(`er_live.json HTTP ${res.status}`);
+    return res.json();
+  }
+
+  /** 실시간 Worker → 실패하면 GitHub Actions 스냅샷(data/er_live.json) 순으로 시도 */
+  async function fetchLiveData() {
+    try {
+      const live = await fetchLiveFromWorker();
+      return { live, source: 'live', meta: live.liveMeta || {}, error: '' };
+    } catch (err) {
+      const error = err && err.name === 'AbortError' ? 'timeout' : String((err && err.message) || err);
+      try {
+        const live = await fetchLiveSnapshot();
+        return { live, source: 'snapshot', meta: {}, error };
+      } catch (err2) {
+        return { live: null, source: null, meta: {}, error };
+      }
+    }
+  }
+
+  function applyLiveResult(result) {
+    if (result.live && result.source === 'live') {
+      state.live = result.live;
+      state.liveSource = 'live';
+      state.liveMeta = result.meta || {};
+      state.liveError = '';
+      state.liveById = new Map((result.live.hospitals || []).map((h) => [h.id, h]));
+      return true;
+    }
+    if (result.live && result.source === 'snapshot') {
+      const cur = state.live && state.live.updated_epoch ? state.live.updated_epoch : 0;
+      const snap = result.live.updated_epoch || 0;
+      // 이미 실시간 데이터를 받은 상태면 더 오래된 스냅샷으로 되돌리지 않는다.
+      if (state.liveSource !== 'live' || snap > cur) {
+        state.live = result.live;
+        state.liveSource = 'snapshot';
+        state.liveMeta = {};
+        state.liveError = result.error || '';
+        state.liveById = new Map((result.live.hospitals || []).map((h) => [h.id, h]));
+        return true;
+      }
+    }
+    state.liveError = result.error || state.liveError || '';
+    return false;
+  }
+
+  async function refreshLive(opts = {}) {
+    if (state.liveLoading) return;
+    state.liveLoading = true;
+    setLiveBadge('loading');
+    if (els.liveRefresh) {
+      els.liveRefresh.disabled = true;
+      els.liveRefresh.classList.add('is-busy');
+    }
+    try {
+      const result = await fetchLiveData();
+      state.liveHealthy = result.source === 'live';
+      const changed = applyLiveResult(result);
+      state.lastLiveAttempt = Date.now();
+      if (changed || result.source !== 'live') {
+        renderErBanner();
+        renderFooterMeta();
+        updateMapPopups();
+      }
+      updateFreshness(kstNow());
+      if (opts.manual) {
+        if (result.source === 'live') showToast('응급실 실시간 병상을 새로 불러왔습니다.');
+        else if (result.source === 'snapshot') showToast('실시간 프록시 연결이 지연되어 스냅샷을 표시합니다.');
+        else showToast('실시간 병상을 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.');
+      }
+    } finally {
+      state.liveLoading = false;
+      if (els.liveRefresh) {
+        els.liveRefresh.disabled = false;
+        els.liveRefresh.classList.remove('is-busy');
+      }
+      setLiveBadge();
+    }
+  }
+
+  function startLiveTimer() {
+    if (state.liveTimer) return;
+    // 탭이 보일 때만 60초마다 자동 갱신 (숨긴 탭에서는 요청하지 않는다)
+    state.liveTimer = setInterval(() => {
+      if (document.visibilityState === 'visible') refreshLive();
+    }, LIVE_REFRESH_MS);
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible' && Date.now() - state.lastLiveAttempt >= LIVE_REFRESH_MS) {
+        refreshLive();
+      }
+    });
+  }
+
   async function load() {
     showLoadingState();
     try {
       const bust = Date.now();
-      const [mRes, lRes] = await Promise.all([
+      const [mRes, liveResult] = await Promise.all([
         fetch(`data/medical.json?v=${bust}`, { cache: 'no-store' }),
-        fetch(`data/er_live.json?v=${bust}`, { cache: 'no-store' }),
+        fetchLiveData(),
       ]);
       if (!mRes.ok) throw new Error(`medical.json HTTP ${mRes.status}`);
-      if (!lRes.ok) throw new Error(`er_live.json HTTP ${lRes.status}`);
-      const [medical, live] = await Promise.all([mRes.json(), lRes.json()]);
-      prepareData(medical, live);
+      const medical = await mRes.json();
+      prepareData(medical, liveResult.live);
+      state.liveHealthy = liveResult.source === 'live';
+      applyLiveResult(liveResult);
+      state.lastLiveAttempt = Date.now();
       els.stateBox.hidden = true;
       renderErBanner();
       renderFooterMeta();
@@ -1207,6 +1399,7 @@
       updateFreshness(kstNow());
       fullRender();
       if (!state.timer) state.timer = setInterval(tick, 30000);
+      startLiveTimer();
     } catch (err) {
       showErrorState(err);
     }

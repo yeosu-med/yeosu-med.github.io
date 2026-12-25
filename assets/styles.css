@@ -214,6 +214,62 @@ a { color: var(--teal-dark); }
 .btn-call-119:hover { transform: translateY(-1px); box-shadow: 0 10px 22px rgba(0, 0, 0, .28); }
 .btn-call-119:active { transform: translateY(0); }
 
+.er-top-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.btn-live-refresh {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: rgba(255, 255, 255, .14);
+  color: #fff;
+  border: 1.5px solid rgba(255, 255, 255, .55);
+  font-size: 14px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  padding: 10px 14px;
+  border-radius: 12px;
+  min-height: 44px;
+  cursor: pointer;
+  transition: background .12s ease, transform .12s ease;
+}
+.btn-live-refresh:hover { background: rgba(255, 255, 255, .24); }
+.btn-live-refresh:active { transform: translateY(1px); }
+.btn-live-refresh:disabled { opacity: .7; cursor: progress; }
+.btn-live-refresh svg { flex: none; }
+.btn-live-refresh.is-busy svg { animation: live-spin .9s linear infinite; }
+@keyframes live-spin { to { transform: rotate(360deg); } }
+
+.live-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-left: 4px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  vertical-align: middle;
+  background: rgba(255, 255, 255, .16);
+  color: #fff;
+  border: 1px solid rgba(255, 255, 255, .35);
+}
+.live-badge::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #94a3b8;
+  flex: none;
+}
+.live-badge.is-live { background: rgba(22, 163, 74, .28); border-color: rgba(134, 239, 172, .8); color: #dcfce7; }
+.live-badge.is-live::before { background: #4ade80; box-shadow: 0 0 0 3px rgba(74, 222, 128, .25); animation: live-pulse 1.8s ease-in-out infinite; }
+.live-badge.is-snapshot { background: rgba(255, 255, 255, .14); border-color: rgba(255, 255, 255, .45); color: #fff; }
+.live-badge.is-snapshot::before { background: #e2e8f0; }
+.live-badge.is-loading::before, .live-badge.is-delay::before { background: #fbbf24; }
+.live-badge.is-delay { background: rgba(251, 191, 36, .22); border-color: rgba(253, 230, 138, .8); color: #fef3c7; }
+@keyframes live-pulse { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
+
 .er-stale {
   background: #fef3c7;
   color: #78350f;
@@ -332,6 +388,8 @@ a { color: var(--teal-dark); }
   .er-section { padding: 16px 0 18px; }
   .er-heading h2 { font-size: 20px; }
   .btn-call-119 { font-size: 16px; padding: 10px 16px; }
+  .btn-live-refresh { font-size: 13px; padding: 8px 12px; min-height: 40px; }
+  .live-badge { font-size: 11px; padding: 2px 8px; }
   .er-cards {
     display: flex;
     overflow-x: auto;
