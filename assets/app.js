@@ -72,6 +72,7 @@
     metaLive: $('#meta-live'),
     metaCounts: $('#meta-counts'),
     reportLink: $('#report-link'),
+    shareBtn: $('#share-btn'),
     toast: $('#toast'),
   };
 
@@ -1150,8 +1151,95 @@
     );
   }
 
+  // ------------------------------------------------------------------- 공유
+  const SHARE_URL = 'https://yeosu-med.github.io/';
+  const SHARE_TITLE = '여수 지금 열림 — 응급실 · 병의원 · 약국 통합 의료맵';
+  const SHARE_TEXT = '여수 응급실 실시간 병상과 지금 문 연 약국·병원을 한 화면에서 확인하세요.';
+  const SHARE_COPIED_MSG = '링크를 복사했어요! 단톡방·카페에 붙여 넣어 보세요.';
+
+  function legacyCopy(text) {
+    const ta = document.createElement('textarea');
+    ta.value = text;
+    ta.setAttribute('readonly', '');
+    ta.style.position = 'fixed';
+    ta.style.left = '-9999px';
+    ta.style.top = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    let ok = false;
+    try { ok = document.execCommand('copy'); } catch (err) { ok = false; }
+    document.body.removeChild(ta);
+    return ok;
+  }
+
+  async function sharePage() {
+    // 모바일: Web Share API(카카오톡·문자 등 시스템 공유 시트), 미지원·실패 시 클립보드 복사
+    if (navigator.share) {
+      try {
+        await navigator.share({ title: SHARE_TITLE, text: SHARE_TEXT, url: SHARE_URL });
+        return;
+      } catch (err) {
+        if (err && err.name === 'AbortError') return; // 사용자가 공유를 취소함
+      }
+    }
+    if (navigator.clipboard && window.isSecureContext) {
+      try {
+        await navigator.clipboard.writeText(SHARE_URL);
+        showToast(SHARE_COPIED_MSG);
+        return;
+      } catch (err) { /* 레거시 복사로 폴백 */ }
+    }
+    if (legacyCopy(SHARE_URL)) showToast(SHARE_COPIED_MSG);
+    else showToast('주소창의 링크를 복사해 단톡방·카페에 공유해 주세요.');
+  }
+
+  // ------------------------------------------- 하단 수익화 슬롯 (조건부 표시)
+  // data/affiliate.json의 items에 검증된 쿠팡 파트너스(link.coupang.com) 링크가
+  // 하나 이상 들어올 때만 섹션을 노출한다. 비어 있으면 DOM은 hidden 상태로 남는다.
+  const AFFILIATE_LINK_PREFIX = 'https://link.coupang.com/';
+  const AFFILIATE_DISCLOSURE = '이 페이지의 추천 링크는 쿠팡 파트너스 활동의 일환으로, 이에 따른 일정액의 수수료를 제공받습니다.';
+
+  function isAffiliateItem(item) {
+    return !!item
+      && typeof item.name === 'string' && item.name.trim().length > 0
+      && typeof item.link === 'string' && item.link.startsWith(AFFILIATE_LINK_PREFIX);
+  }
+
+  async function loadAffiliate() {
+    const section = document.getElementById('affiliate');
+    const list = document.getElementById('affiliate-list');
+    const disclosure = document.getElementById('affiliate-disclosure');
+    const heading = document.getElementById('affiliate-heading');
+    if (!section || !list) return;
+    let cfg = null;
+    try {
+      const res = await fetch(`data/affiliate.json?v=${Date.now()}`, { cache: 'no-store' });
+      if (!res.ok) return;
+      cfg = await res.json();
+    } catch (err) { return; }
+    if (!cfg || cfg.enabled !== true) return;
+    const items = (Array.isArray(cfg.items) ? cfg.items : []).filter(isAffiliateItem);
+    if (!items.length) return;
+    if (heading && typeof cfg.heading === 'string' && cfg.heading.trim()) heading.textContent = cfg.heading.trim();
+    list.innerHTML = items.map((it) => {
+      const note = typeof it.note === 'string' && it.note.trim()
+        ? `<span class="affiliate-note">${esc(it.note.trim())}</span>` : '';
+      const price = typeof it.price === 'string' && it.price.trim()
+        ? `<span class="affiliate-price">${esc(it.price.trim())}</span>` : '';
+      return '<li class="affiliate-item">'
+        + `<span class="affiliate-name">${esc(it.name.trim())}</span>`
+        + note + price
+        + `<a class="btn btn-affiliate" href="${esc(it.link)}" target="_blank" rel="noopener noreferrer sponsored">쿠팡에서 보기 ↗</a>`
+        + '</li>';
+    }).join('');
+    disclosure.textContent = typeof cfg.disclosure === 'string' && cfg.disclosure.trim()
+      ? cfg.disclosure.trim() : AFFILIATE_DISCLOSURE;
+    section.hidden = false;
+  }
+
   // ------------------------------------------------------------------- events
   function bindEvents() {
+    if (els.shareBtn) els.shareBtn.addEventListener('click', sharePage);
     if (els.liveRefresh) {
       els.liveRefresh.addEventListener('click', () => refreshLive({ manual: true }));
     }
@@ -1409,6 +1497,7 @@
     bindEvents();
     els.nowDate.textContent = kstDateLabelFmt.format(new Date());
     load();
+    loadAffiliate();
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);

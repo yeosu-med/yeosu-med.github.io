@@ -826,6 +826,120 @@ a { color: var(--teal-dark); }
   .results[data-view="map"] #map { height: calc(100dvh - 250px); min-height: 380px; }
 }
 
+/* ------------------------------------------------------ guide · FAQ · share */
+.guide { padding-top: 0; padding-bottom: 14px; }
+.guide-card,
+.affiliate-card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-sm);
+  padding: 22px 22px 20px;
+}
+.guide-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 18px; }
+.guide-head-text { min-width: 0; }
+.eyebrow { font-size: 12px; font-weight: 800; color: var(--teal-dark); letter-spacing: .02em; }
+.guide-head h2,
+.affiliate-head h2 { margin-top: 4px; font-size: 21px; font-weight: 800; letter-spacing: -0.03em; line-height: 1.32; }
+.guide-lead { margin-top: 8px; font-size: 14px; color: var(--ink-2); line-height: 1.65; }
+.guide-share { flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+.btn-share {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  min-height: 42px; padding: 0 17px;
+  border-radius: 999px; border: 1px solid var(--teal);
+  background: var(--teal); color: #fff;
+  font-size: 14px; font-weight: 800;
+  box-shadow: 0 4px 12px rgba(15, 118, 110, .25);
+  transition: background .12s ease, transform .12s ease;
+}
+.btn-share:hover { background: var(--teal-dark); border-color: var(--teal-dark); }
+.btn-share:active { transform: translateY(1px); }
+.share-hint { font-size: 12px; color: var(--muted); white-space: nowrap; }
+
+.faq-list { margin-top: 16px; display: flex; flex-direction: column; gap: 8px; }
+.faq-item {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface-2);
+  overflow: hidden;
+}
+.faq-item[open] { background: #fff; border-color: var(--line-strong); }
+.faq-item summary {
+  list-style: none;
+  cursor: pointer;
+  display: flex; align-items: center; gap: 8px;
+  padding: 12px 14px;
+  font-size: 15px; font-weight: 800; line-height: 1.4;
+  color: var(--ink);
+}
+.faq-item summary::-webkit-details-marker { display: none; }
+.faq-item summary::before {
+  content: "Q";
+  flex: none;
+  display: grid; place-items: center;
+  width: 22px; height: 22px;
+  border-radius: 7px;
+  background: var(--teal-100);
+  color: var(--teal-dark);
+  font-size: 12.5px; font-weight: 900; line-height: 1;
+}
+.faq-item summary::after {
+  content: "\25BE";
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 13px;
+  transition: transform .15s ease;
+}
+.faq-item[open] summary { color: var(--teal-dark); }
+.faq-item[open] summary::after { transform: rotate(180deg); }
+.faq-a {
+  padding: 0 14px 13px 44px;
+  font-size: 14px;
+  line-height: 1.7;
+  color: var(--ink-2);
+}
+
+/* ------------------------------------------------------------ affiliate */
+.affiliate { padding-top: 0; padding-bottom: 30px; }
+.affiliate-list {
+  margin-top: 14px;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+.affiliate-item {
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface-2);
+  padding: 12px 12px 11px;
+  display: flex; flex-direction: column; gap: 4px;
+}
+.affiliate-name { font-size: 15px; font-weight: 800; color: var(--ink); line-height: 1.4; }
+.affiliate-note { font-size: 12.5px; color: var(--muted); line-height: 1.5; }
+.affiliate-price { font-size: 14px; font-weight: 800; color: var(--ink); font-variant-numeric: tabular-nums; }
+.btn-affiliate { margin-top: auto; align-self: flex-start; background: #fff; border: 1px solid var(--teal); color: var(--teal-dark); }
+.btn-affiliate:hover { background: var(--teal-50); }
+.affiliate-disclosure {
+  margin-top: 14px; padding-top: 10px;
+  border-top: 1px dashed var(--line);
+  font-size: 12px; color: var(--muted); line-height: 1.6;
+}
+
+@media (max-width: 760px) {
+  .affiliate-list { grid-template-columns: 1fr; }
+}
+@media (max-width: 640px) {
+  .guide-card, .affiliate-card { padding: 18px 15px 16px; }
+  .guide-head { flex-direction: column; gap: 12px; }
+  .guide-share { align-items: stretch; width: 100%; }
+  .share-hint { white-space: normal; text-align: center; }
+  .guide-head h2, .affiliate-head h2 { font-size: 19px; }
+  .faq-item summary { font-size: 14.5px; padding: 11px 12px; align-items: flex-start; }
+  .faq-item summary::before { margin-top: 1px; }
+  .faq-item summary::after { margin-top: 4px; }
+  .faq-a { padding: 0 12px 12px 12px; }
+}
+
 /* ---------------------------------------------------------------- footer */
 .site-footer {
   background: #0f172a;
