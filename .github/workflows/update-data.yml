@@ -1,0 +1,79 @@
+name: Update medical data
+
+on:
+  schedule:
+    # 응급실 실시간 가용병상: 20분마다 (하루 72회 × 2콜 = 144콜, 개발계정 일 1,000콜 한도 안)
+    - cron: "*/20 * * * *"
+    # 전체 데이터(약국·병의원·응급의료기관·공휴일·여수시 안내): 매일 04:10 KST = 19:10 UTC
+    - cron: "10 19 * * *"
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "갱신 범위 (auto: 오늘 전체 갱신이 없으면 전체, 아니면 응급실 실시간만)"
+        type: choice
+        default: auto
+        options:
+          - auto
+          - full
+          - er
+
+permissions:
+  contents: write
+
+concurrency:
+  group: update-medical-data
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      TZ: Asia/Seoul
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Decide refresh mode
+        id: mode
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          SCHEDULE: ${{ github.event.schedule }}
+          INPUT_MODE: ${{ github.event.inputs.mode }}
+        run: |
+          MODE="auto"
+          if [ "$EVENT_NAME" = "workflow_dispatch" ] && [ -n "$INPUT_MODE" ]; then
+            MODE="$INPUT_MODE"
+          fi
+          if [ "$SCHEDULE" = "10 19 * * *" ]; then
+            MODE="full"
+          fi
+          echo "mode=$MODE" >> "$GITHUB_OUTPUT"
+          echo "요청 모드: $MODE (event=$EVENT_NAME schedule=$SCHEDULE)"
+
+      - name: Fetch public data
+        env:
+          DATA_GO_KR_KEY: ${{ secrets.DATA_GO_KR_KEY }}
+          REQUESTED_MODE: ${{ steps.mode.outputs.mode }}
+        run: python3 scripts/fetch_medical.py --mode "$REQUESTED_MODE" --out data
+
+      - name: Commit and push when data changed
+        id: commit
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A -- data
+          if git diff --cached --quiet -- data; then
+            echo "데이터 변경 없음"
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          git commit -m "chore(data): 자동 갱신 $(date '+%Y-%m-%d %H:%M KST')"
+          git push
+          echo "changed=true" >> "$GITHUB_OUTPUT"
