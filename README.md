@@ -44,7 +44,7 @@
 
 `.github/workflows/update-data.yml`
 
-- `*/20 * * * *` (UTC) → 20분마다 응급실 실시간 병상만 갱신
+- `7,27,47 * * * *` (UTC) → 매시 7·27·47분(20분 간격)에 응급실 실시간 병상만 갱신 (정각 :00은 예약 실행이 몰려 피함)
 - `10 19 * * *` (UTC) → 매일 04:10 KST 전체 데이터 갱신
 - `workflow_dispatch` → 수동 실행 (`mode`: `auto` / `full` / `er`)
 - 데이터가 바뀐 경우에만 `github-actions[bot]`이 `data/` 파일을 커밋합니다.
