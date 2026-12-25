@@ -4,11 +4,11 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>여수 지금 열림 — 응급실 · 병의원 · 약국 통합 의료맵</title>
-  <meta name="description" content="여수시 응급실 실시간 가용병상, 약국·병·의원의 오늘 운영시간을 한눈에. 국립중앙의료원·한국천문연구원 공공데이터를 매일 자동 갱신합니다. 위급 시 119.">
+  <meta name="description" content="여수시 응급실 실시간 가용병상, 약국·병·의원의 오늘 운영시간을 한눈에. 국립중앙의료원·한국천문연구원 공공데이터를 실시간(60초 캐시)과 매일 자동 갱신으로 안내합니다. 위급 시 119.">
   <meta name="color-scheme" content="light">
   <meta name="theme-color" content="#0f766e">
   <meta property="og:title" content="여수 지금 열림 — 응급실 · 병의원 · 약국 통합 의료맵">
-  <meta property="og:description" content="여수 응급실 실시간 가용병상과 약국·병의원의 지금 영업 여부를 한 화면에서. 공공데이터 자동 갱신.">
+  <meta property="og:description" content="여수 응급실 실시간 가용병상과 약국·병의원의 지금 영업 여부를 한 화면에서. 응급실 병상은 60초마다 실시간으로 갱신합니다.">
   <meta property="og:type" content="website">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230f766e'/%3E%3Cpath d='M32 15v34M15 32h34' stroke='%23ffffff' stroke-width='9' stroke-linecap='round'/%3E%3C/svg%3E">
   <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
@@ -50,12 +50,18 @@
         <div class="er-top">
           <div class="er-heading">
             <h2 id="er-heading">위급 상황은 즉시 119</h2>
-            <p class="er-sub">여수 응급실 <strong id="er-count">–</strong>곳 · 실시간 가용병상 <span id="er-live-time">불러오는 중…</span></p>
+            <p class="er-sub">여수 응급실 <strong id="er-count">–</strong>곳 · 실시간 가용병상 <span id="er-live-time">불러오는 중…</span> <span id="live-badge" class="live-badge is-loading" role="status" aria-live="polite">실시간 연결 확인 중…</span></p>
           </div>
-          <a class="btn-call-119" href="tel:119" aria-label="119로 지금 전화하기">
-            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.3 1.8.6 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.5 2.7.6a2 2 0 0 1 1.7 2z"/></svg>
-            <span>119 전화</span>
-          </a>
+          <div class="er-top-actions">
+            <button type="button" class="btn-live-refresh" id="live-refresh" aria-label="응급실 실시간 병상 지금 조회">
+              <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14.7-3.4M4 4v4h4M4 13a8 8 0 0 0 14.7 3.4M20 20v-4h-4"/></svg>
+              <span>실시간 조회</span>
+            </button>
+            <a class="btn-call-119" href="tel:119" aria-label="119로 지금 전화하기">
+              <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.3 1.8.6 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.5 2.7.6a2 2 0 0 1 1.7 2z"/></svg>
+              <span>119 전화</span>
+            </a>
+          </div>
         </div>
         <div id="er-stale" class="er-stale" role="status" hidden></div>
         <div class="er-cards" id="er-cards" role="list" aria-label="여수 응급실 실시간 가용병상">
@@ -64,7 +70,7 @@
           <div class="er-card er-card-skeleton" aria-hidden="true"></div>
           <div class="er-card er-card-skeleton" aria-hidden="true"></div>
         </div>
-        <p class="er-footnote">실시간 병상은 각 병원이 국립중앙의료원 E-Gen에 신고한 값입니다. <strong>방문 전 전화로 수용 가능 여부를 꼭 확인하세요.</strong></p>
+        <p class="er-footnote">실시간 병상은 각 병원이 국립중앙의료원 E-Gen에 신고한 값으로, 페이지를 열어둔 동안 60초마다 자동으로 다시 불러옵니다. <strong>방문 전 전화로 수용 가능 여부를 꼭 확인하세요.</strong></p>
       </div>
     </section>
 

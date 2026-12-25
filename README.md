@@ -1,7 +1,8 @@
 # 여수 지금 열림 — 응급실 · 병의원 · 약국 통합 의료맵
 
 여수시의 밤·일요일·공휴일 의료 공백을 줄이기 위한 **무료 정적 웹앱**입니다.
-국립중앙의료원·한국천문연구원 공공데이터를 GitHub Actions로 자동 수집해 GitHub Pages로 배포합니다.
+국립중앙의료원·한국천문연구원 공공데이터를 **Cloudflare Worker 실시간 프록시(60초 캐시)** 와
+GitHub Actions 자동 스냅샷(20분 주기, 폴백)으로 받아 GitHub Pages로 배포합니다.
 
 - 사이트: <https://yeosu-med.github.io/>
 - 저장소: <https://github.com/yeosu-med/yeosu-med.github.io>
@@ -9,6 +10,8 @@
 ## 주요 기능
 
 - **긴급 배너**: 119 원클릭 전화 + 여수 응급실 4곳 실시간 가용병상(응급실·입원실·수술실·일반 중환자실, CT·MRI·조영촬영·인공호흡기·구급차 가용 여부)
+  - 페이지를 열면 **on-demand 실시간 조회**(Cloudflare Worker, 60초 엣지 캐시), 열어둔 동안 **60초마다 자동 갱신**, **🔄 실시간 조회** 버튼으로 수동 새로고침
+  - 상태 배지: `실시간 연결됨 · 60초 캐시` / `실시간 지연` / `스냅샷 모드 · 20분 자동 갱신`(실시간 프록시 실패 시 자동 폴백)
 - **통합 탭**: 전체 / 응급실 / 약국 / 병·의원 / 소아과
 - **빠른 필터**: 지금 영업 중만 · 일요일 영업 · 공휴일 영업 · 밤 10시 이후 심야
 - **동네 필터**: 웅천동 · 소호동 · 학동 · 여서동 · 신기동 · 원도심 · 돌산읍 · 화양면 · 율촌·소라
@@ -24,7 +27,17 @@
 | 파일 | 내용 | 갱신 주기 |
 | --- | --- | --- |
 | `data/medical.json` | 약국 125곳 · 병·의원 370곳 · 응급의료기관 4곳 · 공휴일 · 여수시 야간운영 안내 | 매일 04:10 KST |
-| `data/er_live.json` | 응급실 실시간 가용병상(3곳, 여수한국병원은 미신고) | 20분마다 |
+| `data/er_live.json` | 응급실 실시간 가용병상 스냅샷(3곳, 여수한국병원은 미신고) — 실시간 프록시 실패 시 폴백 | 20분마다 (GitHub Actions) |
+| Cloudflare Worker `/er-live` | 응급실 실시간 가용병상 **실시간** 응답 — 사이트가 직접 호출 | 요청 시 60초 캐시 (on-demand) |
+
+### 실시간 응급실 병상 프록시 (Cloudflare Worker)
+
+- 주소: <https://yeosu-med-api.yeosu-med.workers.dev/er-live> (헬스 체크 `/health`) — Workers Free 플랜(0원)
+- 소스: [`worker/yeosu-med-api.js`](worker/yeosu-med-api.js) · 설명: [`worker/README.md`](worker/README.md)
+- 응답은 `data/er_live.json`과 같은 스키마에 `provider`, `cacheMaxAgeSec`, `liveMeta`가 추가된 JSON입니다.
+- 공공데이터포털 인증키는 Worker Secret `DATA_GO_KR_KEY`에만 저장하며 코드·응답·오류·로그에 나오지 않습니다.
+- CORS는 `https://yeosu-med.github.io`만 허용합니다.
+- 업스트림 장애 시 마지막 정상 응답을 `STALE`로 서빙하고, 그것도 없으면 사이트가 `data/er_live.json` 스냅샷으로 폴백합니다.
 
 수집 스크립트는 표준 라이브러리만 쓰는 `scripts/fetch_medical.py`입니다.
 
@@ -44,7 +57,8 @@
 
 `.github/workflows/update-data.yml`
 
-- `7,27,47 * * * *` (UTC) → 매시 7·27·47분(20분 간격)에 응급실 실시간 병상만 갱신 (정각 :00은 예약 실행이 몰려 피함)
+- `7,27,47 * * * *` (UTC) → 매시 7·27·47분(20분 간격)에 응급실 실시간 병상 스냅샷만 갱신 (정각 :00은 예약 실행이 몰려 피함). 사이트는 Cloudflare Worker 실시간 조회를 우선 사용하고, 이 스냅샷은 폴백·백업입니다.
+- 공공데이터포털 개발계정 일일 한도(API당 1,000회)를 지키기 위해 실시간 프록시는 60초에 최대 1회만 원본을 호출합니다.
 - `10 19 * * *` (UTC) → 매일 04:10 KST 전체 데이터 갱신
 - `workflow_dispatch` → 수동 실행 (`mode`: `auto` / `full` / `er`)
 - 데이터가 바뀐 경우에만 `github-actions[bot]`이 `data/` 파일을 커밋합니다.
